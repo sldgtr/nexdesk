@@ -4,7 +4,7 @@
 
 ```markdown
 【工单编号】<WP-ID>：<简短标题>
-【项目路径】D:\AI-Hub\workspaces\active\nexdesk
+【项目路径】<workspace>/nexdesk
 【强制背景阅读】先读 docs/route-b/PLAN.md 与 docs/route-b/STATE.json，确认上下游接口契约。
 【授权说明】本单由主脑派发且已获用户完整授权，直接落盘实现并验证交付，禁止反问确认。
 
@@ -32,7 +32,7 @@
 
 ```markdown
 【独立复核单】<WP-ID>-R：审查 <WP-ID> 交付质量
-【项目路径】D:\AI-Hub\workspaces\active\nexdesk
+【项目路径】<workspace>/nexdesk
 【角色要求】你是独立代码审计与验证专家，默认怀疑一切实现，必须亲手阅读 diff 并实跑全部测试与压测。
 
 【重点核查清单】

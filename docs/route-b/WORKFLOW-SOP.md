@@ -56,7 +56,7 @@
 
 ```text
 [路线B自动续跑唤醒] DeepSeek 5小时限额冷却窗口已结束。请立刻执行以下动作，无需询问用户：
-1. 读取 D:\AI-Hub\workspaces\active\nexdesk\docs\route-b\STATE.json 和 WORKFLOW-SOP.md；
+1. 读取 <workspace>/nexdesk/docs/route-b/STATE.json 和 WORKFLOW-SOP.md；
 2. 检查 git status 与上次中断的工作包状态；
 3. 清除 quotaPause 状态，按 SOP 继续派发 opencode-go/deepseek-v4.1-flash 子代理推进当前未完成的工作包（完成后自动接续独立复核单与下一工作包）；
 4. 若再次命中 5 小时限额，重新运行 route-b-quota-guard.ps1 并通过 schedule_task 预约下一轮自动唤醒。
