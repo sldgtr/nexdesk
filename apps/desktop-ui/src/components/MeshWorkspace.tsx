@@ -75,6 +75,8 @@ export function MeshWorkspace({ api, status, copiedKey, onCopy, onRefresh, onNot
   const [logLines, setLogLines] = useState<string[]>([]);
 
   const isEmbedded = Boolean(status?.embedded);
+  const missingEngine = isEmbedded && status?.engineInstalled === false;
+  const cannotConnect = busy || !isEmbedded || missingEngine || status?.isDownloading;
 
   useEffect(() => {
     if (status?.settings && !settingsSynced) {
@@ -119,14 +121,14 @@ export function MeshWorkspace({ api, status, copiedKey, onCopy, onRefresh, onNot
     setFirewallProtocol('');
   }, [status?.roomId, status?.startedAt, status?.running]);
 
-  // Fast poll while connected in Lobby
+  // Download progress is reported by the host even before joining a room.
   useEffect(() => {
-    if (!isEmbedded || !status?.running) return;
+    if (!isEmbedded || (!status?.running && !status?.isDownloading)) return;
     const t = window.setInterval(() => {
       void onRefresh();
     }, 2500);
     return () => window.clearInterval(t);
-  }, [isEmbedded, status?.running, onRefresh]);
+  }, [isEmbedded, status?.running, status?.isDownloading, onRefresh]);
 
   const filteredGames = useMemo(() => {
     const q = gameQuery.trim().toLowerCase();
@@ -356,6 +358,30 @@ export function MeshWorkspace({ api, status, copiedKey, onCopy, onRefresh, onNot
           </button>
         </div>
       </div>
+
+      {isEmbedded && status && (missingEngine || status.isDownloading || subTab === 'diag') && (
+        <section className="panel">
+          <div className="panel-head">
+            <div className="panel-title">{missingEngine ? '组网需要 EasyTier 引擎' : 'EasyTier 组网引擎'}</div>
+            <button
+              className={missingEngine ? 'btn primary' : 'btn'}
+              disabled={busy || status.isDownloading || status.running || status.state === 'Starting'}
+              onClick={() => void runAction(() => api.downloadMeshEngine(), '已开始下载 EasyTier 引擎')}
+            >
+              <Download size={14} />
+              {status.isDownloading ? '正在安装…' : missingEngine ? '下载并安装 EasyTier' : '修复引擎'}
+            </button>
+          </div>
+          <p className="muted">
+            点击后从 GitHub 官方仓库 EasyTier/EasyTier 下载 Windows x64 v2.6.4，校验 SHA-256 后安装。
+            请自行查阅并遵守 EasyTier 和随附组件的许可。远程控制无需安装。
+          </p>
+          <div className="muted">
+            安装版也能识别 %ProgramFiles%\EasyTier 中的完整引擎。便携版可设置 NEXDESK_EASYTIER_DIR，指定引擎目录后重启 NexDesk。
+          </div>
+          {status.downloadProgress && <div className="banner-info" role="status">{status.downloadProgress}</div>}
+        </section>
+      )}
 
       {isEmbedded && status?.gameFirewall && (subTab === 'lobby' || status.gameFirewall.warning) && (
         <section className="panel">
@@ -665,7 +691,7 @@ export function MeshWorkspace({ api, status, copiedKey, onCopy, onRefresh, onNot
                       onChange={(e) => setRoomTitle(e.target.value)}
                       disabled={!isEmbedded}
                     />
-                    <button className="btn primary" type="submit" disabled={busy || !isEmbedded}>
+                    <button className="btn primary" type="submit" disabled={cannotConnect}>
                       <Play size={14} />
                       创建并进入
                     </button>
@@ -692,7 +718,7 @@ export function MeshWorkspace({ api, status, copiedKey, onCopy, onRefresh, onNot
                       <button
                         className="btn primary"
                         type="submit"
-                        disabled={busy || !isEmbedded || !joinCode.trim()}
+                        disabled={cannotConnect || !joinCode.trim()}
                       >
                         加入
                       </button>
@@ -729,7 +755,7 @@ export function MeshWorkspace({ api, status, copiedKey, onCopy, onRefresh, onNot
                           <button
                             className="btn primary"
                             style={{ padding: '6px 12px', fontSize: 12 }}
-                            disabled={busy || !isEmbedded}
+                            disabled={cannotConnect}
                             onClick={() =>
                               void runAction(() => api.connectMeshRoom(room.id), `正在进入「${room.title}」`)
                             }
@@ -961,17 +987,8 @@ export function MeshWorkspace({ api, status, copiedKey, onCopy, onRefresh, onNot
                 <button className="btn" disabled={busy} onClick={() => void handleRunFix('open_ncpa')}>
                   网络连接
                 </button>
-                <button
-                  className="btn"
-                  disabled={busy || status?.isDownloading}
-                  onClick={() => void runAction(() => api.downloadMeshEngine(), '已开始下载 EasyTier 引擎')}
-                >
-                  <Download size={13} />
-                  修复引擎
-                </button>
               </div>
             </div>
-            {status?.downloadProgress && <div className="banner-info" style={{ marginBottom: 10 }}>{status.downloadProgress}</div>}
             <div className="device-list">
               {checks.map((c, idx) => {
                 const lv = c.level.toLowerCase();
@@ -988,7 +1005,7 @@ export function MeshWorkspace({ api, status, copiedKey, onCopy, onRefresh, onNot
                       </div>
                       {c.guide && <div className="check-guide">{c.guide}</div>}
                     </div>
-                    {c.fixId && c.fixLabel && (
+                    {c.fixId && c.fixId !== 'download_engine' && c.fixLabel && (
                       <div className="check-actions">
                         <button
                           className={`btn ${lv === 'fail' ? 'primary' : ''}`}

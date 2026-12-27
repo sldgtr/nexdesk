@@ -1,25 +1,46 @@
 # Third-party software in NexDesk
 
-This inventory follows the [Windows packaging script](scripts/package-nexdesk.ps1), [CI workflow](.github/workflows/ci-release.yml), project files and [JavaScript lockfile](pnpm-lock.yaml). A local build can use different runtime and vendor binaries. The [NexDesk license](LICENSE) covers NexDesk's own code. Each dependency retains its own terms.
+The [NexDesk license](LICENSE) covers NexDesk's own code. Each dependency retains its own terms. The [source repository](https://github.com/sldgtr/nexdesk) contains the build scripts and dependency lockfile. Use the tag matching the packaged version in version.json.
 
-## Windows networking bundle
+## Separately installed networking software
 
-CI downloads [EasyTier v2.6.4 for Windows x64](https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4) and checks the archive digest. Packaging copies the entire extracted directory, including files that NexDesk may never invoke.
+Starting with v0.3.1 the unified Windows ZIP excludes the entire external [EasyTier](https://github.com/EasyTier/EasyTier/releases) distribution. Use NexDesk's engine installation option for mesh networking. The external distribution may contain [WinDivert](https://reqrypt.org/windivert.html), [Wintun](https://www.wintun.net/) and [Npcap](https://npcap.com/license/) components, including Packet.dll. Consult the respective publishers' terms for the exact versions obtained separately. The NexDesk license grants no rights to redistribute those components.
 
-| Component | Use and terms |
-| --- | --- |
-| [EasyTier](https://github.com/EasyTier/EasyTier/tree/v2.6.4) | Mesh engine and CLI, plus the web executables present in the vendor directory. [LGPL-3.0](https://github.com/EasyTier/EasyTier/blob/v2.6.4/LICENSE). Preserve the license and make the corresponding source for the shipped version and any changes available as required. |
-| [WinDivert](https://reqrypt.org/windivert.html) | Packet diversion for LAN broadcast forwarding. The local archive contains `WinDivert64.sys` 2.2. Upstream offers [LGPLv3 or GPLv2](https://github.com/basil00/WinDivert). Retain the applicable license and source for the driver build. |
-| [Wintun](https://www.wintun.net/) | Virtual network adapter. The local `wintun.dll` reports 0.14.1. The [source](https://git.zx2c4.com/wintun/about/) is GPLv2. Prebuilt signed DLLs have separate distribution terms in the upstream binary archive. Check the matching archive before shipping. |
-| [Npcap](https://npcap.com/license/) | The local `Packet.dll` identifies itself as Npcap 1.79. This is a separately licensed capture library. The [free edition does not grant general redistribution rights](https://npcap.com/oem/). |
+## Files accompanying the unified Windows release
 
-**Before distributing the Windows ZIP**, establish permission for the exact Npcap DLL or exclude it and validate the resulting package. The current script requires the DLL and recursively copies it. Its presence in an upstream ZIP does not establish redistribution permission.
+- `licenses/node-LICENSE.txt` contains the Node.js license and bundled component notices.
+- `licenses/dotnet-LICENSE.txt`, `licenses/dotnet-THIRD-PARTY-NOTICES.txt` and `licenses/windowsdesktop-LICENSE.txt` come from the published .NET runtime packs.
+- `licenses/webview2-LICENSE.txt` and `licenses/webview2-NOTICE.txt` accompany the Microsoft WebView2 SDK components. The Evergreen browser runtime is installed separately.
+- `licenses/javascript.txt` collects license and notice files from the pnpm store, including development dependencies. Inclusion in that file does not imply that every package is shipped.
 
-## Runtimes, bindings and application bundles
+## Native graphics and streaming bindings
 
-- `-SelfContained` publishes the .NET 6 desktop runtime. Microsoft distributes [.NET runtime](https://github.com/dotnet/runtime/tree/release/6.0) and [WPF](https://github.com/dotnet/wpf) code under MIT with additional third-party terms. Carry the matching runtime license and third-party notices.
-- `-BundleNode` copies the build machine's x64 `node.exe`. [Node.js](https://github.com/nodejs/node/blob/main/LICENSE) uses MIT plus the licenses of bundled components, including V8, OpenSSL and libuv. Use the complete LICENSE from the exact Node release.
-- The WPF app uses [Microsoft WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77). The SDK, loader and installed browser runtime are subject to Microsoft terms. Preserve the SDK's LICENSE.txt and NOTICE.txt. [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) 2.4.2 supplies MIT-licensed Direct3D, DXGI and Media Foundation bindings.
+[Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) and [Vortice.Mathematics](https://github.com/amerkoleci/Vortice.Mathematics) — Copyright © Amer Koleci and Contributors
+
+[SharpGen.Runtime and SharpGen.Runtime.COM](https://github.com/SharpGenTools/SharpGenTools) — Copyright (c) 2010-2017 Alexandre Mutel, 2017-2018 Jeremy Koritzinsky
+
+The following MIT terms apply to these bindings.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## JavaScript and development tools
+
 - The Node service bundles use [ws](https://github.com/websockets/ws), the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) and [Zod](https://github.com/colinhacks/zod) under MIT. The desktop UI uses [React and React DOM](https://github.com/facebook/react) under MIT and [Lucide](https://lucide.dev/license) under ISC with MIT terms for Feather-derived icons.
 - TypeScript (Apache-2.0), Vite and esbuild (MIT), Playwright (Apache-2.0) and xUnit.net (Apache-2.0) support development and testing. The network benchmark calls an external [FFmpeg](https://ffmpeg.org/legal.html) build with libx264. Its license depends on build options.
 
@@ -29,4 +50,4 @@ The agent can coordinate [Apollo](https://github.com/ClassicOldSong/Apollo), and
 
 ## Release checklist
 
-Inspect the final archive, including transitive JS and NuGet dependencies. Include applicable copyright notices, license texts, binary distribution terms and corresponding source or source offers where required. The packaging script does not automatically collect all of these documents. This inventory alone is insufficient for binary redistribution.
+Check the final ZIP against its inventory, the source tag and the exact dependency versions. Review any additional transitive terms and source distribution requirements when changing dependencies.

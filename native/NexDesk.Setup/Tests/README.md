@@ -1,3 +1,9 @@
+# 当前安装器隔离测试
+
+在仓库根目录运行 `dotnet run --project native/NexDesk.Setup/Tests/NexDesk.Setup.Tests.csproj -c Release -- <已有隔离目录> [统一ZIP路径]`。测试使用模拟宿主和重新生成校验清单的样本，覆盖旧包缺引擎组件、新包夹带外部组件、缺运行文件或许可、内外元数据不符。提供真实 ZIP 时还需要同级外部清单和打包脚本生成的同名目录。测试不启动包内程序。
+
+以下专项回归只接受固定摘要的历史包，使用包内旧安装器，跳过新版布局测试。
+
 # R4 / R5 / R6 真实包隔离回归
 
 从 NexDesk 仓库根目录运行。需要 Windows x64、.NET 6 SDK 和本地已有的 .NET Framework 4.7.2 引用程序集 NuGet 包。可用 `-OfflineNuGet` 指定其他本地包目录。

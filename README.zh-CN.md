@@ -7,20 +7,28 @@
 - **统一桌面客户端（`NexDesk.exe`）**：远程控制、长期信任免码直连、异地游戏联机与 AI/MCP 接管合为一体，托盘常驻、跨权限单实例唤醒。
 - **开箱即用远程控制**：首页直接展示 9 位设备识别码与 6 位验证码，支持单框粘贴整段文字自动识别连接；连上即开连续实时互动桌面（左/右/双击、滚轮、键盘、快捷键、中文输入、双向剪贴板、多屏切换、全屏），支持 H.264 和截图回退。高刷档根据所选显示器请求最高 144 FPS。熄屏仅请求显示器待机，键鼠可能重新点亮屏幕。
 - **长期信任免发码连接**：被控端可在授权弹窗勾选「记住此设备」或在会话中一键固定长期信任，重启后主控端可免发码直连；被控端随时可一键撤销并立即断联。
-- **内置异地游戏联机（EasyTier）**：面向异地局域网游戏（Minecraft、泰拉瑞亚、星露谷、饥荒、魔兽争霸 3、帝国时代、英灵神殿、幻兽帕鲁等），内置一键开房、`NXM1-` 邀请码、WinDivert 局域网广播转发、KCP 抗丢包、延迟优先路由、网卡跃点调优、联机实测与游戏端口管理，以及冲突检测与一键修复（失效中继清理、Clash Verge 直连规则写入、虚拟网卡管理）。
+- **异地游戏联机（EasyTier 按需安装）**：面向异地局域网游戏（Minecraft、泰拉瑞亚、星露谷、饥荒、魔兽争霸 3、帝国时代、英灵神殿、幻兽帕鲁等），内置一键开房、`NXM1-` 邀请码、WinDivert 局域网广播转发、KCP 抗丢包、延迟优先路由、网卡跃点调优、联机实测与游戏端口管理，以及冲突检测与一键修复（失效中继清理、Clash Verge 直连规则写入、虚拟网卡管理）。
 - **AI 原生控制面（CLI + MCP 工具）**：标准 `nexdesk-mcp` 服务与 `nexdesk` CLI，支持远程 Shell、文件分片传输、截屏、UIA 控件树、键鼠、WOL 远程开机、串流编排与本地联机状态查询，内置高危命令护栏与完整审计流。
 
 ---
 
 ## 快速使用（Windows x64）
 
-以下说明对应当前源码，已发布版本可能有所不同。安装版见[安装、修复和回滚](native/NexDesk.Setup/README.md)。便携使用请前往 [Releases](https://github.com/sldgtr/nexdesk/releases) 下载 `NexDesk-Unified-win-x64.zip`（内置 .NET 6 Desktop Runtime、Node.js、EasyTier 与 WinBridge）：
+以下说明对应当前源码，已发布版本可能有所不同。安装版见[安装、修复和回滚](native/NexDesk.Setup/README.md)。便携使用请前往 [Releases](https://github.com/sldgtr/nexdesk/releases) 下载 `NexDesk-Unified-win-x64.zip`（内置 .NET 6 Desktop Runtime、Node.js 与 WinBridge）：
 
 1. 完整解压后双击 **`NexDesk.exe`**（创建虚拟网卡与局域网广播转发需要管理员权限）。
 2. **远程控制**：左侧查看本机识别码与验证码，右侧直接粘贴对方识别码与验证码即可连接。
-3. **异地游戏联机**：切到「异地游戏联机」创建房间，复制 `NXM1-` 邀请码发给好友粘贴入房。
+3. 首次使用「异地游戏联机」时，按下方说明准备引擎。创建房间后，复制 `NXM1-` 邀请码发给好友粘贴入房。
 
 ---
+
+**安装或升级到 Windows v0.3.1** 请从 [Releases](https://github.com/sldgtr/nexdesk/releases) 下载新版 `NexDesk.Setup.exe`。便携版仍可直接解压使用。
+
+### 按需安装组网引擎
+
+Windows v0.3.1 统一包不含 EasyTier，远控无需安装。首次进入「异地游戏联机」时，如果没有检测到已有引擎，点击「下载并安装 EasyTier」才会从 [EasyTier 官方 GitHub 发布页](https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4) 获取 v2.6.4 Windows x64 压缩包，校验预设的 SHA-256 后解压。请自行查阅 EasyTier 与随附组件的许可，NexDesk 不代为接受。
+
+便携版可将环境变量 `NEXDESK_EASYTIER_DIR` 指向可信引擎的解压目录，从托盘完全退出后重启 NexDesk。安装版会忽略该变量，可使用程序内下载或已安装到 `%ProgramFiles%\EasyTier` 的引擎。请保留两个可执行文件及随附运行文件。
 
 ## 远控和恢复
 

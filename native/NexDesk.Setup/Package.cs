@@ -61,7 +61,8 @@ internal sealed class ReleaseVersion : IComparable<ReleaseVersion>
 
 internal sealed class PackageMetadata
 {
-    internal const int UpdaterVersion = 1;
+    internal const int UpdaterVersion = 2;
+    internal bool LegacyLayout => _minimumUpdater == 1;
     private readonly string _platform;
     private readonly int _protocol;
     private readonly int _minimumUpdater;
@@ -119,7 +120,7 @@ internal static class Package
     {
         AppName, SetupName, "runtime/node.exe", "runtime/NexDesk.WinBridge.exe",
         "runtime/NexDesk.Stream.Host.exe", "runtime/NexDesk.Stream.Viewer.exe",
-        "easytier/easytier-core.exe", "easytier/easytier-cli.exe", "boot-presence/NexDesk.BootPresence.exe"
+        "boot-presence/NexDesk.BootPresence.exe"
     };
     private static readonly string[] RequiredFiles =
     {
@@ -129,8 +130,33 @@ internal static class Package
         "runtime/apps/desktop-ui/dist/index.html",
         "runtime/NexDesk.Stream.Host.deps.json", "runtime/NexDesk.Stream.Host.runtimeconfig.json",
         "runtime/NexDesk.Stream.Viewer.deps.json", "runtime/NexDesk.Stream.Viewer.runtimeconfig.json",
-        "easytier/wintun.dll", "easytier/WinDivert64.sys", "easytier/Packet.dll", "WebView2Loader.dll"
+        "WebView2Loader.dll"
     };
+
+    private static readonly string[] LegacyExecutables = { "easytier/easytier-core.exe", "easytier/easytier-cli.exe" };
+    private static readonly string[] LegacyFiles = { "easytier/wintun.dll", "easytier/WinDivert64.sys", "easytier/Packet.dll" };
+    private static readonly string[] Notices =
+    {
+        "LICENSE",
+        "THIRD_PARTY_NOTICES.md",
+        "licenses/node-LICENSE.txt",
+        "licenses/dotnet-LICENSE.txt",
+        "licenses/dotnet-THIRD-PARTY-NOTICES.txt",
+        "licenses/windowsdesktop-LICENSE.txt",
+        "licenses/webview2-LICENSE.txt",
+        "licenses/webview2-NOTICE.txt",
+        "licenses/javascript.txt"
+    };
+
+    private static void CheckLayout(string relative, PackageMetadata expected)
+    {
+        if (expected.LegacyLayout) return;
+        string name = Path.GetFileName(relative);
+        if (relative.Split('/').Contains("easytier", StringComparer.OrdinalIgnoreCase) ||
+            name.StartsWith("easytier-", StringComparison.OrdinalIgnoreCase) ||
+            LegacyFiles.Any(file => name.Equals(Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException($"新版发行包不应包含外部组网引擎文件：{relative}。");
+    }
 
     internal static string RelativePath(string name)
     {
@@ -194,6 +220,7 @@ internal static class Package
         {
             bool directory = entry.FullName.EndsWith("/", StringComparison.Ordinal);
             string relative = RelativePath(directory ? entry.FullName.Substring(0, entry.FullName.Length - 1) : entry.FullName);
+            CheckLayout(relative, expected);
             int kind = (entry.ExternalAttributes >> 16) & 0xf000;
             if ((entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0 ||
                 (kind != 0 && kind != (directory ? 0x4000 : 0x8000)) ||
@@ -226,10 +253,12 @@ internal static class Package
 
     internal static void Verify(string directory, PackageMetadata expected)
     {
+        if (expected.CompatibilityError() is string error) throw new InvalidDataException(error);
         var checksums = ParseChecksums(ReadText(Path.Combine(directory, ChecksumsName), MaximumChecksumsSize));
         foreach (string path in SecurePaths.Files(directory))
         {
             string relative = path.Substring(directory.Length + 1).Replace('\\', '/');
+            CheckLayout(relative, expected);
             if (relative.Equals(ChecksumsName, StringComparison.Ordinal)) continue;
             using var input = SecurePaths.OpenFile(path);
             if (!checksums.TryGetValue(relative, out var hash) || !Hash(input).Equals(hash, StringComparison.OrdinalIgnoreCase))
@@ -239,12 +268,12 @@ internal static class Package
         if (checksums.Count != 0) throw new InvalidDataException("发行包缺少校验清单中的文件。");
         var actual = PackageMetadata.Read(ReadText(Path.Combine(directory, VersionName), 16384));
         if (!actual.Matches(expected)) throw new InvalidDataException("包内版本信息与 GitHub 发行版本不一致。");
-        foreach (string relative in RequiredFiles)
+        foreach (string relative in RequiredFiles.Concat(expected.LegacyLayout ? LegacyFiles : Notices))
         {
-            if (!File.Exists(FullPath(directory, relative)))
+            if (!File.Exists(FullPath(directory, relative)) || new FileInfo(FullPath(directory, relative)).Length == 0)
                 throw new InvalidDataException($"发行包缺少 {relative}。安装版须附带 .NET 和 Node.js。");
         }
-        foreach (string relative in RequiredExecutables)
+        foreach (string relative in expected.LegacyLayout ? RequiredExecutables.Concat(LegacyExecutables) : RequiredExecutables)
         {
             using var input = SecurePaths.OpenFile(FullPath(directory, relative));
             using var reader = new BinaryReader(input);

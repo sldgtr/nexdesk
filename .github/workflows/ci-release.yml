@@ -98,12 +98,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'easytier.zip'
-          Invoke-WebRequest 'https://github.com/EasyTier/EasyTier/releases/download/v2.6.4/easytier-windows-x86_64-v2.6.4.zip' -OutFile $archive
-          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne '27af91e270e554709b048bd32327fefd2dfce5062ae1e8701af7550c6f525f84') {
-            throw 'EasyTier SHA256 mismatch'
-          }
-          Expand-Archive -LiteralPath $archive -DestinationPath vendor/easytier
           ./scripts/package-nexdesk.ps1 -BundleNode -SelfContained -Version $env:GITHUB_REF_NAME
 
       - name: Check setup, rollback and package integrity
@@ -112,6 +106,10 @@ jobs:
           $sandbox = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ('setup-' + [Guid]::NewGuid().ToString('N')))
           $setupArguments = @($sandbox.FullName)
           if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $metadata = Get-Content -Raw -LiteralPath 'release/NexDesk-Unified-win-x64/version.json' | ConvertFrom-Json
+            if ($metadata.minimumUpdater -ne 2 -or $metadata.version -cne $env:GITHUB_REF_NAME.TrimStart('v')) {
+              throw 'Expected updater 2 and version matching the release tag.'
+            }
             $setupArguments += (Resolve-Path 'release/NexDesk-Unified-win-x64.zip').Path
           }
           dotnet run --project native/NexDesk.Setup/Tests/NexDesk.Setup.Tests.csproj -c Release -- @setupArguments
@@ -119,6 +117,36 @@ jobs:
       - name: Smoke-test the bundled Windows runtime
         if: startsWith(github.ref, 'refs/tags/v')
         run: node scripts/package-smoke.mjs release/NexDesk-Unified-win-x64
+
+      # Both clients read releases/latest. Carry the existing signed Android
+      # build forward without changing its version or requiring signing keys.
+      - name: Verify the published companion for the combined release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $gradle = Get-Content -Raw apps/android-companion/app/build.gradle.kts
+          $name = [regex]::Match($gradle, '(?m)^\s*versionName\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
+          $code = [regex]::Match($gradle, '(?m)^\s*versionCode\s*=\s*(\d+)').Groups[1].Value
+          if (!$name -or !$code) { throw 'Unknown Android version' }
+          gh release download "v$name" --repo $env:GITHUB_REPOSITORY --dir release --pattern 'NexDesk-Android.apk*' --pattern 'android-update.json'
+          if ($LASTEXITCODE) { throw 'Publish the signed companion before publishing the desktop release.' }
+          $manifest = Get-Content -Raw release/android-update.json | ConvertFrom-Json
+          $apk = Get-Item release/NexDesk-Android.apk
+          $hash = (Get-FileHash $apk.FullName -Algorithm SHA256).Hash
+          $sum = (Get-Content -Raw release/NexDesk-Android.apk.sha256).Split(' ')[0]
+          if ($manifest.versionName -ne $name -or $manifest.versionCode -ne [int]$code -or
+              $manifest.apkUrl -ne "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$name/NexDesk-Android.apk" -or
+              $hash -ne $sum -or $hash -ne $manifest.sha256 -or $apk.Length -ne $manifest.sizeBytes) {
+            throw 'Android asset and published metadata disagree.'
+          }
+          $signer = Get-ChildItem "$env:ANDROID_HOME/build-tools/*/apksigner.bat" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$signer) { throw 'Missing apksigner' }
+          $certs = & $signer.FullName verify --print-certs $apk.FullName
+          if ($LASTEXITCODE -or !($certs -match '^Signer #1 certificate SHA-256 digest: d1efedb1f306ebdd373cd5e4f118346f089824e9677ee01abfcc52bce6002ee1$')) {
+            throw 'Unexpected Android signing certificate.'
+          }
 
       - name: Publish GitHub Release assets
         if: startsWith(github.ref, 'refs/tags/v')
@@ -129,5 +157,8 @@ jobs:
             release/NexDesk-Unified-win-x64/NexDesk.Setup.exe
             release/SHA256SUMS.txt
             release/NexDesk-Unified-win-x64/version.json
+            release/NexDesk-Android.apk
+            release/NexDesk-Android.apk.sha256
+            release/android-update.json
           fail_on_unmatched_files: true
           generate_release_notes: true

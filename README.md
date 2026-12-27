@@ -11,7 +11,15 @@ The repository contains **76,000+ lines** of application, infrastructure and tes
 1. Extract the entire `NexDesk-Unified-win-x64.zip` archive and launch `NexDesk.exe` on both PCs. For the installer, see [setup and rollback](native/NexDesk.Setup/README.md).
 2. Point both clients at the same signaling server. The default `ws://127.0.0.1:18790/ws` stays on the local machine. For a shared deployment, [run the server](deploy/DEPLOY.md) behind TLS and set `NEXDESK_SERVER` to its `wss://` address.
 3. For temporary assistance, share the nine-digit device ID and six-digit code privately. Check the requester before granting access. Remember a controller only if you intend to allow future connections without a fresh code. Revoking trust on the host disconnects it.
-4. For LAN games, create a room and share its `NXM1-` invitation with the other players. Creating an adapter and forwarding LAN broadcasts require administrator rights.
+4. For LAN games, set up the optional engine below, create a room and share its `NXM1-` invitation with the other players. Creating an adapter and forwarding LAN broadcasts require administrator rights.
+
+**Installing or updating Windows v0.3.1** requires the new `NexDesk.Setup.exe` from [Releases](https://github.com/sldgtr/nexdesk/releases). The portable ZIP can still be extracted directly.
+
+### Optional LAN game engine
+
+The v0.3.1 Windows bundle omits EasyTier. Remote desktop works without it. On first use, open the LAN games tab and select **下载并安装 EasyTier** if no existing engine was found. NexDesk downloads the Windows x64 ZIP from [EasyTier v2.6.4 on GitHub](https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4) and verifies its pinned SHA-256 before extraction. Review the licenses of EasyTier and its included components yourself. NexDesk does not accept them for you.
+
+The portable app also accepts a trusted local distribution. Set `NEXDESK_EASYTIER_DIR` to its extracted folder and restart NexDesk from the tray. The installed app ignores this override. Use the in-app download or an existing installation in `%ProgramFiles%\EasyTier`. Keep both executables and their accompanying runtime files together.
 
 ## How a session works
 
@@ -47,7 +55,7 @@ Start with device discovery, select the intended host and connect under the appr
 
 ## Build and test
 
-Use Windows x64, Node.js 24, pnpm 11 and the .NET 6 SDK. The installer also needs .NET Framework 4.7.2 reference assemblies. See [CI](.github/workflows/ci-release.yml) for the pinned EasyTier archive, its digest and the expected vendor directory.
+Use Windows x64, Node.js 24, pnpm 11 and the .NET 6 SDK. The installer also needs .NET Framework 4.7.2 reference assemblies. See [EasyTierLocator](native/NexDesk.Mesh/Core/EasyTierLocator.cs) for the optional download URL and SHA-256.
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -74,4 +82,4 @@ node scripts/package-smoke.mjs release/NexDesk-Unified-win-x64
 
 ## License
 
-NexDesk is licensed under [GPL-3.0-or-later](LICENSE). Review [third-party notices](THIRD_PARTY_NOTICES.md) before distributing binaries, especially the packet capture components copied from the EasyTier archive.
+NexDesk is licensed under [GPL-3.0-or-later](LICENSE). Review [third-party notices](THIRD_PARTY_NOTICES.md) before distributing binaries.

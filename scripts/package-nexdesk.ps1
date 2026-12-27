@@ -4,6 +4,7 @@ param(
     [switch]$BundleNode,
     [switch]$Rebuild,
     [ValidatePattern('^v?[0-9]+\.[0-9]+\.[0-9]+([-+][a-zA-Z0-9.-]+)?$')][string]$Version = '0.0.0-local',
+    [string]$NodeLicensePath,
     [string]$OutputDirectory
 )
 
@@ -16,8 +17,84 @@ $bridgeProject = Join-Path $repoRoot 'native/NexDesk.WinBridge/NexDesk.WinBridge
 $streamHostProject = Join-Path $repoRoot 'native/NexDesk.Stream.Host/NexDesk.Stream.Host.csproj'
 $streamViewerProject = Join-Path $repoRoot 'native/NexDesk.Stream.Viewer/NexDesk.Stream.Viewer.csproj'
 $bridgeDir = Join-Path $repoRoot 'native/NexDesk.WinBridge/bin/Release/net6.0-windows'
-$easyTierDir = Join-Path $repoRoot 'vendor/easytier/easytier-windows-x86_64'
 $utf8 = [Text.UTF8Encoding]::new($false)
+
+function Copy-PackageNotices {
+    $licenses = New-Item -ItemType Directory -Path (Join-Path $packageDir 'licenses')
+    foreach ($name in @('LICENSE', 'THIRD_PARTY_NOTICES.md')) {
+        Copy-Item -LiteralPath (Join-Path $repoRoot $name) -Destination $packageDir
+    }
+
+    # Use the publish inputs, not the newest version found in the NuGet cache.
+    $assets = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'native/NexDesk.App/obj/project.assets.json') | ConvertFrom-Json
+    function Copy-NuGetNotice($relative, $target) {
+        foreach ($root in $assets.packageFolders.PSObject.Properties.Name) {
+            $source = Join-Path $root $relative
+            if (Test-Path -LiteralPath $source -PathType Leaf) {
+                Copy-Item -LiteralPath $source -Destination (Join-Path $licenses.FullName $target)
+                return
+            }
+        }
+        throw "Missing NuGet notice: $relative"
+    }
+    $webview = $assets.libraries.PSObject.Properties | Where-Object Name -Like 'Microsoft.Web.WebView2/*'
+    Copy-NuGetNotice "$($webview.Value.path)/LICENSE.txt" 'webview2-LICENSE.txt'
+    Copy-NuGetNotice "$($webview.Value.path)/NOTICE.txt" 'webview2-NOTICE.txt'
+    if ($SelfContained) {
+        $config = Get-Content -Raw -LiteralPath (Join-Path $packageDir 'NexDesk.runtimeconfig.json') | ConvertFrom-Json
+        $frameworks = $config.runtimeOptions.includedFrameworks
+        $core = ($frameworks | Where-Object name -EQ 'Microsoft.NETCore.App').version
+        $desktop = ($frameworks | Where-Object name -EQ 'Microsoft.WindowsDesktop.App').version
+        if (!$core -or !$desktop) { throw 'Missing self-contained .NET runtime versions.' }
+        Copy-NuGetNotice "microsoft.netcore.app.runtime.win-x64/$core/LICENSE.TXT" 'dotnet-LICENSE.txt'
+        Copy-NuGetNotice "microsoft.netcore.app.runtime.win-x64/$core/THIRD-PARTY-NOTICES.TXT" 'dotnet-THIRD-PARTY-NOTICES.txt'
+        Copy-NuGetNotice "microsoft.windowsdesktop.app.runtime.win-x64/$desktop/LICENSE" 'windowsdesktop-LICENSE.txt'
+    }
+    if ($BundleNode) {
+        $nodeVersion = & $nodeExe --version
+        if ($nodeVersion -notmatch '^v\d+\.\d+\.\d+$') { throw 'Unrecognized Node.js release.' }
+        $target = Join-Path $licenses.FullName 'node-LICENSE.txt'
+        $source = Join-Path (Split-Path -Parent $nodeExe) 'LICENSE'
+        if ($NodeLicensePath) { $source = $NodeLicensePath }
+        if ($NodeLicensePath -or (Test-Path -LiteralPath $source -PathType Leaf)) {
+            Copy-Item -LiteralPath $source -Destination $target
+        } else {
+            # Windows MSI installations can omit the LICENSE shipped in the official ZIP.
+            Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/nodejs/node/$nodeVersion/LICENSE" -OutFile $target
+        }
+        $terms = [IO.File]::ReadAllText($target)
+        if ($terms -notmatch 'Node\.js' -or $terms -notmatch 'OpenSSL' -or $terms -notmatch 'libuv' -or $terms -notmatch 'V8') {
+            throw "Expected complete Node.js $nodeVersion license and third-party notices."
+        }
+    }
+
+    # Include transitive package notices too. Do not follow pnpm dependency junctions.
+    $texts = [Text.StringBuilder]::new()
+    $found = @{}
+    foreach ($entry in Get-ChildItem -LiteralPath $pnpmStore -Directory -Attributes !ReparsePoint | Sort-Object Name) {
+        $modules = Join-Path $entry.FullName 'node_modules'
+        if (!(Test-Path -LiteralPath $modules -PathType Container)) { continue }
+        $packages = Get-ChildItem -LiteralPath $modules -Directory -Attributes !ReparsePoint | ForEach-Object {
+            if ($_.Name.StartsWith('@')) { Get-ChildItem -LiteralPath $_.FullName -Directory -Attributes !ReparsePoint }
+            else { $_ }
+        }
+        foreach ($pkg in $packages) {
+            $manifest = Join-Path $pkg.FullName 'package.json'
+            if (!(Test-Path -LiteralPath $manifest -PathType Leaf)) { continue }
+            $info = Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($file in Get-ChildItem -LiteralPath $pkg.FullName -File -Attributes !ReparsePoint | Sort-Object Name) {
+                if ($file.Name -notmatch '^(licen[cs]e|notice|copying)([.-].*)?$' -or !$file.Length) { continue }
+                if ($file.Name -match '^licen[cs]e') { $found[$info.name] = $true }
+                [void]$texts.AppendLine("=== $($info.name)@$($info.version) / $($file.Name) ===")
+                [void]$texts.AppendLine([IO.File]::ReadAllText($file.FullName))
+            }
+        }
+    }
+    foreach ($name in @('ws', '@modelcontextprotocol/sdk', 'zod', 'react', 'react-dom', 'scheduler', 'lucide-react')) {
+        if (!$found[$name]) { throw "Missing JavaScript license: $name" }
+    }
+    [IO.File]::WriteAllText((Join-Path $licenses.FullName 'javascript.txt'), $texts.ToString(), $utf8)
+}
 
 function Publish-StreamComponent {
     param(
@@ -53,12 +130,6 @@ if ($BundleNode -and (& $nodeExe -p 'process.arch') -ne 'x64') {
     throw 'Bundling Node.js for win-x64 requires an x64 node.exe.'
 }
 
-foreach ($file in @('easytier-core.exe', 'easytier-cli.exe', 'wintun.dll', 'WinDivert64.sys', 'Packet.dll')) {
-    if (-not (Test-Path -LiteralPath (Join-Path $easyTierDir $file) -PathType Leaf)) {
-        throw "Missing EasyTier binary: $file"
-    }
-}
-
 $pnpmStore = Join-Path $repoRoot 'node_modules/.pnpm'
 $esbuild = Get-ChildItem -LiteralPath $pnpmStore -Directory -Filter 'esbuild@*' -ErrorAction SilentlyContinue |
     ForEach-Object { Join-Path $_.FullName 'node_modules/esbuild/bin/esbuild' } |
@@ -91,7 +162,7 @@ try {
     & dotnet publish (Join-Path $repoRoot 'native/NexDesk.BootPresence/NexDesk.BootPresence.csproj') -c Release -r win-x64 --self-contained $contained -o $bootDir -p:DebugType=None
     if ($LASTEXITCODE -ne 0) { throw 'NexDesk BootPresence publish failed.' }
     Copy-Item -LiteralPath (Join-Path $repoRoot 'native/NexDesk.BootPresence/README.md') -Destination $bootDir
-    $metadata = [ordered]@{ version = $Version.TrimStart('v'); platform = 'win-x64'; protocol = 1; minimumUpdater = 1 }
+    $metadata = [ordered]@{ version = $Version.TrimStart('v'); platform = 'win-x64'; protocol = 1; minimumUpdater = 2 }
     [IO.File]::WriteAllText((Join-Path $packageDir 'version.json'), ($metadata | ConvertTo-Json), $utf8)
 
     if ($SelfContained) {
@@ -127,7 +198,7 @@ try {
     $uiParent = Join-Path $runtimeDir 'apps/desktop-ui'
     New-Item -ItemType Directory -Path $uiParent -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot 'apps/desktop-ui/dist') -Destination $uiParent -Recurse
-    Copy-Item -LiteralPath $easyTierDir -Destination (Join-Path $packageDir 'easytier') -Recurse
+    Copy-PackageNotices
     if ($BundleNode) { Copy-Item -LiteralPath $nodeExe -Destination (Join-Path $runtimeDir 'node.exe') }
 
     foreach ($file in @('NexDesk.exe', 'runtime/NexDesk.WinBridge.exe',
@@ -146,9 +217,10 @@ NexDesk 统一桌面版（Windows x64）
 1. 便携使用请完整解压后双击 NexDesk.exe。安装或维护正式发行版请运行 NexDesk.Setup.exe。Windows UAC 提示用于启动虚拟网卡和远控输入。
 2. 系统需要 Microsoft Edge WebView2 Runtime。$dotnetRequirement $nodeRequirement
 3. “本机协助”显示本机协助码和 PIN。“异地联机”可以创建房间或粘贴房间邀请码。
-4. 连接同一台信令服务的设备可以互相发起协助。新设备默认接入公共服务，在专业模式下可改用自建地址。
+4. 新设备默认使用本机信令。跨机协助时，在专业模式下为两台设备填写同一台可访问的信令服务器地址。
 5. 关闭窗口默认收起到系统托盘。托盘菜单的“退出”会停止本应用启动的远控和虚拟局域网进程。
 
+异地联机需要单独安装 EasyTier，请使用应用内的引擎安装入口。许可文件见 LICENSE、THIRD_PARTY_NOTICES.md 和 licenses 目录。
 登录前在线服务需管理员单独部署，只报告在线，详见 boot-presence/README.md。
 SHA256SUMS.txt 列出包内各文件的 SHA-256 校验值。
 "@
@@ -156,6 +228,9 @@ SHA256SUMS.txt 列出包内各文件的 SHA-256 校验值。
 
     $checksums = Get-ChildItem -LiteralPath $packageDir -File -Force -Recurse | Sort-Object FullName | ForEach-Object {
         $relative = $_.FullName.Substring($packageDir.Length + 1).Replace('\', '/')
+        if ($relative -match '(^|/)(easytier(/|$)|easytier-[^/]*$|Packet\.dll$|WinDivert64\.sys$|wintun\.dll$)') {
+            throw "External mesh component in unified package: $relative"
+        }
         $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         "$hash  $relative"
     }

@@ -46,6 +46,7 @@ internal static partial class Program
         {
             await TestLifecycle(test);
             TestArchives(test);
+            if (!releaseLifecycle) TestEngineFreeLayout(test);
             await TestSource(test);
             if (releaseLifecycle)
             {
@@ -239,7 +240,7 @@ internal static partial class Program
         Assert(current.Version.CompareTo(new ReleaseVersion("1.0.0-rc.10")) > 0, "stable release ordering");
         Assert(current.Version.CompareTo(new ReleaseVersion("1.0.0+build")) == 0, "consistent build metadata ordering");
         Assert(PackageMetadata.Read(Json("1.0.0", "win-arm64")).CompatibilityError() != null, "unsupported platform");
-        Assert(PackageMetadata.Read(Json("1.0.0", minimum: 2)).CompatibilityError() != null, "newer updater");
+        Assert(PackageMetadata.Read(Json("1.0.0", minimum: PackageMetadata.UpdaterVersion + 1)).CompatibilityError() != null, "newer updater");
         Assert(PackageMetadata.Read(Json("1.0.0", protocol: 2)).CompatibilityError() != null, "newer protocol");
         foreach (string bad in new[] { "../escape", @"..\escape", "/rooted", "a/../escape", "a:stream", "CON.txt", "com¹", "name. ", "foo//bar", "NEXDES~1" })
             Reject(() => Package.RelativePath(bad), bad);
@@ -267,6 +268,8 @@ internal static partial class Program
         Reject(() => Package.Extract(incompatible, HashFile(incompatible), stage + "platform", current), "inner/outer version mismatch");
         foreach (string missing in new[]
         {
+            "easytier/easytier-core.exe", "easytier/easytier-cli.exe",
+            "easytier/Packet.dll", "easytier/WinDivert64.sys", "easytier/wintun.dll",
             "runtime/NexDesk.Stream.Host.exe", "runtime/NexDesk.Stream.Viewer.exe",
             "runtime/NexDesk.Stream.Host.deps.json", "runtime/NexDesk.Stream.Host.runtimeconfig.json",
             "runtime/NexDesk.Stream.Viewer.deps.json", "runtime/NexDesk.Stream.Viewer.runtimeconfig.json",
@@ -275,13 +278,52 @@ internal static partial class Program
             string badMissing = Path.Combine(test, "missing-" + missing.Replace('/', '_') + ".zip");
             MakeArchive(badMissing, "1.0.0", files => files.Remove(missing));
             Reject(() => Package.Extract(badMissing, HashFile(badMissing), stage + "-" + missing.Replace('/', '_'), current),
-                "missing required native stream file " + missing);
+                "missing required legacy file " + missing);
         }
         string link = Path.Combine(test, "hardlink.zip");
         Assert(CreateHardLink(link, archive, IntPtr.Zero), "NTFS hardlink fixture");
         try { Reject(() => Package.Extract(link, HashFile(archive), stage + "link", current), "hardlink archive refused"); }
         finally { File.Delete(link); }
         Console.WriteLine("Compatibility, archive integrity, traversal, hardlinks, reparse points and case collisions passed.");
+    }
+
+    private static void TestEngineFreeLayout(string test)
+    {
+        const string version = "0.3.1";
+        string json = Json(version, minimum: 2);
+        var metadata = PackageMetadata.Read(json);
+        Assert(metadata.CompatibilityError() == null, "updater 2 supports engine-free packages");
+        string archive = Path.Combine(test, "new.zip");
+        void ExtractNew(Action<Dictionary<string, byte[]>>? modify = null)
+        {
+            MakeArchive(archive, version, files =>
+            {
+                foreach (string file in files.Keys.Where(key => key.StartsWith("easytier/")).ToArray())
+                    files.Remove(file);
+                files[Package.VersionName] = Utf8.GetBytes(json);
+                foreach (string file in new[]
+                {
+                    "LICENSE",
+                    "THIRD_PARTY_NOTICES.md",
+                    "licenses/node-LICENSE.txt",
+                    "licenses/dotnet-LICENSE.txt",
+                    "licenses/dotnet-THIRD-PARTY-NOTICES.txt",
+                    "licenses/windowsdesktop-LICENSE.txt",
+                    "licenses/webview2-LICENSE.txt",
+                    "licenses/webview2-NOTICE.txt",
+                    "licenses/javascript.txt"
+                }) files.Add(file, Utf8.GetBytes("notice"));
+                modify?.Invoke(files);
+            });
+            Package.Extract(archive, HashFile(archive), Path.Combine(test, Guid.NewGuid().ToString("N")), metadata);
+        }
+        ExtractNew();
+        foreach (string extra in new[] { "EasyTier/extra.txt", "runtime/PACKET.dll", "easytier-core.exe", "wintun.dll", "WinDivert64.sys" })
+            Reject(() => ExtractNew(files => files.Add(extra, new byte[] { 1 })), "unexpected engine file " + extra);
+        foreach (string missing in new[] { "runtime/node.exe", "coreclr.dll", "licenses/node-LICENSE.txt", "THIRD_PARTY_NOTICES.md" })
+            Reject(() => ExtractNew(files => files.Remove(missing)), "missing current file " + missing);
+        Reject(() => ExtractNew(files => files[Package.VersionName] = Utf8.GetBytes(Json(version))), "layout downgrade");
+        Console.WriteLine("Engine-free package, license checks and legacy engine requirements passed.");
     }
 
     private static async Task TestSource(string test)

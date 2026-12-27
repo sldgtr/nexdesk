@@ -272,7 +272,7 @@ internal sealed class LocalServicesManager
             Path.Combine(root, packaged ? "NexDesk.WinBridge.exe" : "native/NexDesk.WinBridge/bin/Release/net6.0-windows/NexDesk.WinBridge.exe");
         return new RuntimeLayout(root, Path.Combine(AppContext.BaseDirectory, "NexDesk.exe"),
             Path.GetFullPath(node), bridge,
-            EasyTierLocator.Find()?.CorePath ?? Path.Combine(EasyTierLocator.ManagedDirectory, "easytier-core.exe"),
+            EasyTierLocator.Find()?.CorePath ?? string.Empty,
             Path.GetFullPath(Path.Combine(root, "apps/signaling-server/dist/index.js")),
             Path.GetFullPath(Path.Combine(root, "apps/cli-mcp/dist/cli.js")),
             Path.GetFullPath(Path.Combine(root, "apps/agent/dist/index.js")));
