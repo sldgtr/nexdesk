@@ -22,11 +22,11 @@
 
 ---
 
-**安装或升级到 Windows v0.3.1** 请从 [Releases](https://github.com/sldgtr/nexdesk/releases) 下载新版 `NexDesk.Setup.exe`。便携版仍可直接解压使用。
+**安装或升级到 Windows v0.3.2** 请从 [Releases](https://github.com/sldgtr/nexdesk/releases) 下载新版 `NexDesk.Setup.exe`。便携版仍可直接解压使用。
 
 ### 按需安装组网引擎
 
-Windows v0.3.1 统一包不含 EasyTier，远控无需安装。首次进入「异地游戏联机」时，如果没有检测到已有引擎，点击「下载并安装 EasyTier」才会从 [EasyTier 官方 GitHub 发布页](https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4) 获取 v2.6.4 Windows x64 压缩包，校验预设的 SHA-256 后解压。请自行查阅 EasyTier 与随附组件的许可，NexDesk 不代为接受。
+Windows v0.3.2 统一包不含 EasyTier，远控无需安装。首次进入「异地游戏联机」时，如果没有检测到已有引擎，点击「下载并安装 EasyTier」才会从 [EasyTier 官方 GitHub 发布页](https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4) 获取 v2.6.4 Windows x64 压缩包，校验预设的 SHA-256 后解压。请自行查阅 EasyTier 与随附组件的许可，NexDesk 不代为接受。
 
 便携版可将环境变量 `NEXDESK_EASYTIER_DIR` 指向可信引擎的解压目录，从托盘完全退出后重启 NexDesk。安装版会忽略该变量，可使用程序内下载或已安装到 `%ProgramFiles%\EasyTier` 的引擎。请保留两个可执行文件及随附运行文件。
 

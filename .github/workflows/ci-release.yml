@@ -141,10 +141,17 @@ jobs:
               $hash -ne $sum -or $hash -ne $manifest.sha256 -or $apk.Length -ne $manifest.sizeBytes) {
             throw 'Android asset and published metadata disagree.'
           }
-          $signer = Get-ChildItem "$env:ANDROID_HOME/build-tools/*/apksigner.bat" | Sort-Object FullName -Descending | Select-Object -First 1
+          $signer = Get-ChildItem "$env:ANDROID_HOME/build-tools/*/lib/apksigner.jar" | Sort-Object FullName -Descending | Select-Object -First 1
           if (!$signer) { throw 'Missing apksigner' }
-          $certs = & $signer.FullName verify --print-certs $apk.FullName
-          if ($LASTEXITCODE -or !($certs -match '^Signer #1 certificate SHA-256 digest: d1efedb1f306ebdd373cd5e4f118346f089824e9677ee01abfcc52bce6002ee1$')) {
+          # Build Tools 34 and 37 use different signer labels. Compare the
+          # certificate bytes after verifying the APK, independent of the label.
+          $output = & java -jar $signer.FullName verify --print-certs-pem $apk.FullName
+          if ($LASTEXITCODE) { throw 'APK verification failed.' }
+          $certs = [regex]::Matches(($output -join [char]10), '-----BEGIN CERTIFICATE-----([A-Za-z0-9+/=\s]+)-----END CERTIFICATE-----')
+          if ($certs.Count -ne 1) { throw 'Expected one Android signing certificate.' }
+          $der = [Convert]::FromBase64String($certs[0].Groups[1].Value)
+          $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($der))
+          if ($fingerprint -ne 'd1efedb1f306ebdd373cd5e4f118346f089824e9677ee01abfcc52bce6002ee1') {
             throw 'Unexpected Android signing certificate.'
           }
 

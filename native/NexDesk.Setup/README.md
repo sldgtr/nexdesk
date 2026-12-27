@@ -16,7 +16,7 @@ dotnet publish native/NexDesk.Setup/NexDesk.Setup.csproj -c Release -o <setup-ou
 
 - 稳定发行标签使用 `v<SemVer>`。同一发行版放置 `NexDesk.Setup.exe`、`NexDesk-Unified-win-x64.zip`、`SHA256SUMS.txt` 和 `version.json`。
 - ZIP 根目录直接包含 `NexDesk.exe`、`NexDesk.Setup.exe`、`version.json`、`SHA256SUMS.txt` 和自包含桌面运行文件。打包时附带 Node.js x64。
-- 包内与发布附件的版本元数据一致。`version` 去掉标签的 `v` 前缀，`platform` 为 `win-x64`，`protocol` 为 `1`。从 v0.3.1 开始，`minimumUpdater` 为 `2`，旧安装器会提示从官方发行页下载新版 `NexDesk.Setup.exe`。
+- 包内与发布附件的版本元数据一致。`version` 去掉标签的 `v` 前缀，`platform` 为 `win-x64`，`protocol` 为 `1`。从 v0.3.2 开始，`minimumUpdater` 为 `2`，旧安装器会提示从官方发行页下载新版 `NexDesk.Setup.exe`。
 - 安装器 2 仍按旧规则检查 `minimumUpdater=1` 的整包。新版整包不含 EasyTier、Packet.dll 或配套驱动，需要异地联机时使用应用内的引擎安装入口。
 - 正式包使用 `-BundleNode -SelfContained`，根目录附带 `LICENSE`、`THIRD_PARTY_NOTICES.md` 和 `licenses/`。默认读取 node.exe 同目录的 LICENSE，缺失时从 Node.js 官方仓库取对应版本的 LICENSE。离线构建可用 `-NodeLicensePath` 指定与 node.exe 版本匹配的完整许可文件。
 - 外部清单校验统一 ZIP，内部清单校验除清单自身外的每个文件。每行写 SHA-256、两个空格和相对路径，路径分隔符用 `/`。

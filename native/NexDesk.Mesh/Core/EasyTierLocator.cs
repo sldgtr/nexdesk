@@ -136,7 +136,7 @@ namespace NexDesk.Mesh.Core
         public static async Task<EasyTierBinaries> DownloadAsync(IProgress<string> progress, CancellationToken cancellationToken)
         {
             using var http = new HttpClient();
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("NexDesk-Mesh/0.3.1");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("NexDesk-Mesh/0.3.2");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromMinutes(5));
             await InstallAsync(http, ManagedDirectory, ArchiveSha256, progress, timeout.Token).ConfigureAwait(false);

@@ -13,11 +13,11 @@ The repository contains **76,000+ lines** of application, infrastructure and tes
 3. For temporary assistance, share the nine-digit device ID and six-digit code privately. Check the requester before granting access. Remember a controller only if you intend to allow future connections without a fresh code. Revoking trust on the host disconnects it.
 4. For LAN games, set up the optional engine below, create a room and share its `NXM1-` invitation with the other players. Creating an adapter and forwarding LAN broadcasts require administrator rights.
 
-**Installing or updating Windows v0.3.1** requires the new `NexDesk.Setup.exe` from [Releases](https://github.com/sldgtr/nexdesk/releases). The portable ZIP can still be extracted directly.
+**Installing or updating Windows v0.3.2** requires the new `NexDesk.Setup.exe` from [Releases](https://github.com/sldgtr/nexdesk/releases). The portable ZIP can still be extracted directly.
 
 ### Optional LAN game engine
 
-The v0.3.1 Windows bundle omits EasyTier. Remote desktop works without it. On first use, open the LAN games tab and select **下载并安装 EasyTier** if no existing engine was found. NexDesk downloads the Windows x64 ZIP from [EasyTier v2.6.4 on GitHub](https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4) and verifies its pinned SHA-256 before extraction. Review the licenses of EasyTier and its included components yourself. NexDesk does not accept them for you.
+The v0.3.2 Windows bundle omits EasyTier. Remote desktop works without it. On first use, open the LAN games tab and select **下载并安装 EasyTier** if no existing engine was found. NexDesk downloads the Windows x64 ZIP from [EasyTier v2.6.4 on GitHub](https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4) and verifies its pinned SHA-256 before extraction. Review the licenses of EasyTier and its included components yourself. NexDesk does not accept them for you.
 
 The portable app also accepts a trusted local distribution. Set `NEXDESK_EASYTIER_DIR` to its extracted folder and restart NexDesk from the tray. The installed app ignores this override. Use the in-app download or an existing installation in `%ProgramFiles%\EasyTier`. Keep both executables and their accompanying runtime files together.
 

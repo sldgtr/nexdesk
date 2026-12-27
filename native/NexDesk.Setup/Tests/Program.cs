@@ -289,7 +289,7 @@ internal static partial class Program
 
     private static void TestEngineFreeLayout(string test)
     {
-        const string version = "0.3.1";
+        const string version = "0.3.2";
         string json = Json(version, minimum: 2);
         var metadata = PackageMetadata.Read(json);
         Assert(metadata.CompatibilityError() == null, "updater 2 supports engine-free packages");

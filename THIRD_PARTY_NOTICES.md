@@ -4,7 +4,7 @@ The [NexDesk license](LICENSE) covers NexDesk's own code. Each dependency retain
 
 ## Separately installed networking software
 
-Starting with v0.3.1 the unified Windows ZIP excludes the entire external [EasyTier](https://github.com/EasyTier/EasyTier/releases) distribution. Use NexDesk's engine installation option for mesh networking. The external distribution may contain [WinDivert](https://reqrypt.org/windivert.html), [Wintun](https://www.wintun.net/) and [Npcap](https://npcap.com/license/) components, including Packet.dll. Consult the respective publishers' terms for the exact versions obtained separately. The NexDesk license grants no rights to redistribute those components.
+Starting with v0.3.2 the unified Windows ZIP excludes the entire external [EasyTier](https://github.com/EasyTier/EasyTier/releases) distribution. Use NexDesk's engine installation option for mesh networking. The external distribution may contain [WinDivert](https://reqrypt.org/windivert.html), [Wintun](https://www.wintun.net/) and [Npcap](https://npcap.com/license/) components, including Packet.dll. Consult the respective publishers' terms for the exact versions obtained separately. The NexDesk license grants no rights to redistribute those components.
 
 ## Files accompanying the unified Windows release
 
