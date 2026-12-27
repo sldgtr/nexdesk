@@ -458,6 +458,16 @@ test('MCP uses an existing Gateway session for RPC and leaves it connected on ex
       assert.equal(connection.session.sessionId, sessionId);
     }
 
+    const { tools } = await client.listTools();
+    const exec = tools.find((tool) => tool.name === 'nexdesk_exec');
+    assert.deepEqual(exec?.inputSchema.required, ['command']);
+    const env = { SAMPLE: 'value' };
+    await mcpJson(client, 'nexdesk_exec', { command: 'mock', env });
+    const invalid = await client.callTool({
+      name: 'nexdesk_exec', arguments: { command: 'mock', env: { SAMPLE: 42 } },
+    });
+    assert.equal(invalid.isError, true);
+
     const screenshot = CallToolResultSchema.parse(await client.callTool({ name: 'nexdesk_screenshot' }));
     assert.deepEqual(screenshot.content[0], { type: 'image', mimeType: 'image/jpeg', data: 'aW1hZ2U=' });
     const content = Buffer.alloc(FILE_CHUNK_SIZE + 19, 0x5a);
@@ -474,7 +484,8 @@ test('MCP uses an existing Gateway session for RPC and leaves it connected on ex
     assert.equal(pulled.checksumVerified, true);
     assert.deepEqual(await fs.promises.readFile(target), content);
     const rpc = backend.messages.filter((frame) => frame.type === 'rpc.request');
-    assert.equal(rpc.length, 5);
+    assert.equal(rpc.length, 6);
+    assert.deepEqual(rpc.find((frame) => frame.method === 'shell.exec')?.params, { command: 'mock', env });
     assert.ok(rpc.every((frame) => frame.actor === 'ai:mcp' && frame.sessionId === sessionId));
 
     await client.close();

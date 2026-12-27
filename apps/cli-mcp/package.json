@@ -18,7 +18,7 @@
     "@modelcontextprotocol/sdk": "^1.12.1",
     "@nexdesk/protocol": "workspace:*",
     "ws": "^8.18.1",
-    "zod": "^3.25.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/ws": "^8.18.1"

@@ -457,7 +457,7 @@ function registerTools(server: McpServer): void {
         shell: z.enum(['pwsh', 'powershell', 'cmd']).optional().describe('使用的 shell，默认由远端决定'),
         cwd: z.string().optional().describe('工作目录'),
         timeoutMs: z.number().int().min(1000).max(600000).optional().describe('命令超时（毫秒）'),
-        env: z.record(z.string()).optional().describe('附加环境变量'),
+        env: z.record(z.string(), z.string()).optional().describe('附加环境变量'),
         sessionId: sessionIdSchema,
       },
     },
